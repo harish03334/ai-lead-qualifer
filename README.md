@@ -1,151 +1,119 @@
 # AI Lead Qualifier Agent (n8n)
 
-An AI agent built in **n8n** that automatically qualifies incoming leads, scores them as **HOT, WARM or COLD** based on their budget, records everything in **Google Sheets**, and emails each lead a personalised plan through **Gmail**, all within about a minute of form submission.
+An AI agent built in **n8n** that qualifies incoming leads automatically, scores them as **HOT, WARM or COLD** by budget, records everything in **Google Sheets**, and emails each lead a personalised plan through **Gmail**, all within about a minute of form submission.
 
----
+## The Problem
 
-## What It Does
+Small businesses lose leads because replies are slow and manual. Someone has to read each enquiry, judge how serious it is, and write a reply by hand. This workflow does all of that automatically, 24/7.
+
+## Results
+
+| | Manual process | With this workflow |
+|---|---|---|
+| Time per lead | ~5-10 minutes (read, judge, write reply) | Under 1 minute, no human effort |
+| Lead priority | Judged by hand, inconsistent | Consistent HOT / WARM / COLD score |
+| Record keeping | Copied into a sheet by hand | Updated automatically |
+| Estimated saving | | ~4-8 hours per month at 50 leads |
+
+> The manual time is my estimate for one lead handled by hand. The workflow time is what I observed in test runs.
+
+## Workflow Screenshots
+
+![Workflow](Screenshots/workflow_automation.png)
+
+![Form](Screenshots/form.png)
+
+![Leads Sheet](Screenshots/leads-sheet.png)
+
+> Update these file names to match the images in the `Screenshots` folder.
+
+## How It Works
 
 1. A prospect fills in the **"Book a Free Consultation"** Google Form.
-2. The response lands in Google Sheets and triggers the n8n workflow.
-3. An **AI Agent** (Google Gemini chat model) reads the lead details and classifies the lead by budget.
-4. A **Structured Output Parser** forces the AI to return clean JSON (lead score and reply text), so the result is predictable and easy to store.
-5. The lead score and AI-written reply are saved back into the Google Sheet.
+2. The response lands in Google Sheets, which **triggers** the n8n workflow (Google Sheets trigger, event: row added).
+3. An **AI Agent** using the **Google Gemini** chat model reads the lead's details. A role-based prompt with clear rules classifies the lead by budget.
+4. A **Structured Output Parser** forces the model to return clean **JSON** (lead score and reply text), so the output is predictable and easy to store.
+5. The lead score and AI-written reply are written back to the Google Sheet.
 6. **Gmail** sends the lead a personalised plan based on their service need and budget.
-
----
-
-## Workflow Overview
 
 ```
 Google Form
-    │
-    ▼
-Google Sheets (new row)
-    │  Trigger: rowAdded
-    ▼
+    |
+    v
+Google Sheets (new row)    <- Trigger: rowAdded
+    |
+    v
 AI Leads Qualifier (AI Agent)
-    ├── Chat Model: Google Gemini
-    └── Output Parser: Structured Output Parser (JSON)
-    │
-    ▼
+    |-- Chat Model: Google Gemini
+    |-- Output Parser: Structured Output Parser (JSON)
+    |
+    v
 Google Sheets (update row: Lead Score + AI Reply)
-    │
-    ▼
+    |
+    v
 Gmail (send personalised plan)
 ```
 
----
-
 ## Lead Scoring Logic
 
-Leads are categorised by their **Estimated Budget**:
+| Category | Estimated Budget (example) | Meaning |
+|----------|----------------------------|---------|
+| HOT  | 25,000 - 50,000 and above | High value, follow up first |
+| WARM | 5,000 - 25,000 | Promising, nurture |
+| COLD | Below 5,000 | Low priority |
 
-| Category | Budget Range (example) | Meaning |
-|----------|------------------------|---------|
-| HOT  | 25,000 - 50,000 and above | High-value lead, follow up first |
-| WARM | 5,000 - 25,000            | Promising lead, nurture |
-| COLD | Below 5,000               | Low priority |
+The ranges are defined in the AI Agent's system prompt and can be changed to match any business's pricing.
 
-> Adjust these ranges in the AI Agent's system prompt to match your own pricing.
+## Skills Demonstrated
 
----
+- Event-driven automation with **triggers** (Google Sheets trigger)
+- **AI agents** in n8n with a chat model and structured output
+- **Prompt engineering**: role-based rules, delimiters, structured output, few-shot examples
+- Reliable LLM output using a **JSON schema**
+- Data flow across Google Forms, Sheets and Gmail
 
 ## Tech Stack
 
 | Tool | Purpose |
 |------|---------|
-| **n8n** | Workflow automation platform |
-| **Google Forms** | Lead capture |
-| **Google Sheets** | Trigger, lead database and record keeping |
-| **Google Gemini** (chat model) | Lead qualification and reply writing |
-| **Structured Output Parser** | Enforces a JSON response format |
-| **Gmail** | Sends the plan to each lead |
-
----
+| n8n | Workflow automation |
+| Google Forms | Lead capture |
+| Google Sheets | Trigger, lead database, records |
+| Google Gemini | Lead qualification and reply writing |
+| Structured Output Parser | JSON response format |
+| Gmail | Sends the plan to each lead |
 
 ## Data Captured
 
-**Form fields:** Full Name, Phone Number, Email, Service Needed, Estimated Budget, Business Name
+**From the form:** Full Name, Phone Number, Email, Service Needed, Estimated Budget, Business Name
 
-**Added by the AI workflow:** Lead Score (HOT / WARM / COLD), AI Reply
+**Added by the workflow:** Lead Score (HOT / WARM / COLD), AI Reply
 
----
+## Setup
 
-## Example Output
+1. Create the Google Form and link it to a Google Sheet. Add `Lead Score` and `AI Reply` columns.
+2. In n8n, import `AI Lead generation.json` (**Workflows > Import from File**).
+3. Connect your credentials: Google Sheets (OAuth2), Google Gemini (API key), Gmail (OAuth2).
+4. Set your Sheet and tab in the trigger and update nodes, and map the Gmail node (To = lead email, Message = AI reply).
+5. Activate the workflow.
 
-| Full Name | Service Needed | Estimated Budget | Business | Lead Score |
-|-----------|----------------|------------------|----------|------------|
-| Lead A | Workflow Automation | 25000 - 50000 | Example Industries | HOT |
-| Lead B | Workflow Automation | 5000 - 25000 | Sample Co. | WARM |
-
----
-
-## Setup Guide
-
-### 1. Google Form and Sheet
-- Create a Google Form with the fields above.
-- Link it to a Google Sheet (responses go into a `Form_Responses` tab).
-- Add columns `Lead Score` and `AI Reply` for the workflow to fill in.
-
-### 2. Import the workflow into n8n
-- Open n8n, create a new workflow, then choose **Import from File** and select `workflow.json`.
-
-### 3. Connect credentials
-- **Google Sheets**: OAuth2 credential for the trigger and update nodes.
-- **Google Gemini**: API key from Google AI Studio.
-- **Gmail**: OAuth2 credential for sending emails.
-
-### 4. Configure the nodes
-- Set the Google Sheet and tab in the trigger node (event: *Row Added*).
-- Paste your scoring rules into the AI Agent prompt.
-- Define the JSON schema in the Structured Output Parser (for example `lead_score` and `reply`).
-- Map the update node to match rows and write Lead Score and AI Reply.
-- Map the Gmail node: *To* = lead email, *Subject* and *Message* = AI reply.
-
-### 5. Publish
-- Activate the workflow so it runs automatically on every new form submission.
-
----
-
-## Project Structure
+## Repository Contents
 
 ```
-ai-lead-qualifier/
-├── README.md
-├── workflow.json
-└── screenshots/
-    ├── workflow.png
-    ├── form.png
-    └── leads-sheet.png
+AI Lead generation.json    exported n8n workflow
+Screenshots/               workflow, form and sheet screenshots
+README.md
 ```
-
----
-
-## Key Learnings
-
-- Building AI agents in n8n with a chat model and output parser
-- Using structured JSON output to make LLM responses reliable
-- Connecting Google Sheets triggers to multi-step automations
-- Automating lead follow-up end to end without writing code
-
----
 
 ## Future Improvements
 
 - Prevent duplicate rows from triggering the workflow twice
-- Send an instant WhatsApp or Slack alert for HOT leads
-- Add a follow-up email sequence for WARM leads
-- Build a dashboard of lead counts by category
-- Add a booking link for consultation calls
-
----
+- Add an Error Trigger that alerts me when a run fails
+- Instant WhatsApp or Slack alert for HOT leads
+- Follow-up email sequence for WARM leads
+- Dashboard of lead counts by category
 
 ## Author
 
 **Hariesh Periya Prabhu E.**
-AI Agent Developer (No-Code) | n8n | LLMs | Automation
-
----
-
-*Note: Remove API keys and personal data from `workflow.json` and screenshots before publishing.*
+AI Agent & Automation Developer | n8n | LLM Integration | RAG | Pinecone | Voice AI | No-Code Automation
